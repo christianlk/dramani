@@ -29,11 +29,13 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ">=4.0.0 <7.0.0"
   flutter_launcher_icons: ^0.14.1
+  flutter_native_splash: ^2.4.1
 
 flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/mark.png
 
 flutter_launcher_icons:
   android: true
@@ -47,3 +49,12 @@ flutter_launcher_icons:
     generate: true
     image_path: "assets/icon.png"
     icon_size: 256
+
+flutter_native_splash:
+  color: "#0B0B12"
+  image: assets/splash.png
+  android_12:
+    color: "#0B0B12"
+    image: assets/splash.png
+  ios: true
+  android: true

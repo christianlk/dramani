@@ -8,6 +8,7 @@ import 'config.dart';
 import 'screens/blocked.dart';
 import 'screens/home.dart';
 import 'screens/login.dart';
+import 'screens/splash.dart';
 import 'services/api.dart';
 import 'theme.dart';
 
@@ -51,6 +52,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   String? _blocked;
   String? _userId;
   bool _ready = false;
+  bool _splashDone = false;
 
   @override
   void initState() {
@@ -142,6 +144,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    if (!_splashDone) return AnimatedSplash(onDone: () => setState(() => _splashDone = true));
     if (!_ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (sb.auth.currentSession == null) return const LoginScreen();
     if (_blocked != null) return BlockedScreen(message: _blocked!);

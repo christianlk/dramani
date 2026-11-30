@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -19,6 +22,29 @@ class _LoginScreenState extends State<LoginScreen> {
   final _ref = TextEditingController();
   bool _busy = false;
   bool _codeSent = false;
+  Set<String> _providers = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProviders();
+  }
+
+  /// Only show the sign-in buttons that are switched on in Supabase.
+  Future<void> _loadProviders() async {
+    try {
+      final client = HttpClient();
+      final req = await client.getUrl(Uri.parse('${AppConfig.supabaseUrl}/auth/v1/settings'));
+      req.headers.set('apikey', AppConfig.supabaseAnonKey);
+      final res = await req.close();
+      final body = jsonDecode(await res.transform(utf8.decoder).join()) as Map;
+      final ext = (body['external'] as Map?) ?? {};
+      if (mounted) {
+        setState(() => _providers = {for (final e in ext.entries) if (e.value == true) '${e.key}'});
+      }
+      client.close();
+    } catch (_) {}
+  }
 
   Future<void> _saveRef() async {
     if (_ref.text.trim().isNotEmpty) await Api.savePendingReferral(_ref.text);
@@ -52,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await sb.auth.signInWithOtp(email: email, emailRedirectTo: AppConfig.authRedirect);
       setState(() => _codeSent = true);
-      _snack('Code envoyé à $email. Vérifiez aussi les spams.');
+      _snack('Code à 6 chiffres envoyé à $email. Vérifiez aussi les spams.');
     } catch (e) {
       _snack(e is AuthException && e.message.contains('rate') ? 'Trop de demandes. Patientez une minute.' : frenchError(e));
     } finally {
@@ -94,15 +120,24 @@ class _LoginScreenState extends State<LoginScreen> {
                 const Text('Les dramas africains qui vous tiennent en haleine',
                     textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                 const SizedBox(height: 28),
-                _providerButton('Continuer avec Google / Gmail', Icons.g_mobiledata, OAuthProvider.google),
-                _providerButton('Continuer avec Apple', Icons.apple, OAuthProvider.apple),
-                _providerButton('Continuer avec Outlook / Hotmail', Icons.mail_outline, OAuthProvider.azure),
-                const SizedBox(height: 14),
-                const Row(children: [
-                  Expanded(child: Divider()),
-                  Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('ou par code email')),
-                  Expanded(child: Divider()),
-                ]),
+                if (_providers.contains('google'))
+                  _providerButton('Continuer avec Google / Gmail', Icons.g_mobiledata, OAuthProvider.google),
+                if (_providers.contains('apple')) _providerButton('Continuer avec Apple', Icons.apple, OAuthProvider.apple),
+                if (_providers.contains('azure'))
+                  _providerButton('Continuer avec Outlook / Hotmail', Icons.mail_outline, OAuthProvider.azure),
+                if (_providers.any((p) => ['google', 'apple', 'azure'].contains(p))) ...[
+                  const SizedBox(height: 14),
+                  const Row(children: [
+                    Expanded(child: Divider()),
+                    Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('ou par code email')),
+                    Expanded(child: Divider()),
+                  ]),
+                ] else
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 4),
+                    child: Text('Connexion par code email', textAlign: TextAlign.center,
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
                 const SizedBox(height: 14),
                 TextField(
                   controller: _email,
