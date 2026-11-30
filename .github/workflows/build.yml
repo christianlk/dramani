@@ -1,0 +1,76 @@
+name: Build DRAMANI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Unlock signing key (secret DRAMANI_KS_PASS)
+        env: { DRAMANI_KS_PASS: "${{ secrets.DRAMANI_KS_PASS }}" }
+        run: |
+          if [ -n "$DRAMANI_KS_PASS" ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in keystore/dramani.jks.enc -out keystore/dramani.jks -k "$DRAMANI_KS_PASS"
+            echo "Signing with the DRAMANI key"
+          else
+            echo "::warning::DRAMANI_KS_PASS secret missing: APK signed with a temporary debug key"
+          fi
+      - name: Generate platform folders
+        run: flutter create --org com.dramani --project-name dramani --platforms android,ios,windows .
+      - run: python3 tool/patch_platforms.py
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Tests
+        run: flutter test
+      - name: Build APK
+        env: { DRAMANI_KS_PASS: "${{ secrets.DRAMANI_KS_PASS }}" }
+        run: flutter build apk --release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk DRAMANI.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: DRAMANI-android, path: DRAMANI.apk }
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: DRAMANI build ${{ github.run_number }}
+          files: DRAMANI.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter create --org com.dramani --project-name dramani --platforms android,ios,windows .
+      - run: python tool/patch_platforms.py
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter build windows --release
+      - run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath DRAMANI-windows.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: DRAMANI-windows, path: DRAMANI-windows.zip }
+
+  ios-check:
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter create --org com.dramani --project-name dramani --platforms android,ios,windows .
+      - run: python3 tool/patch_platforms.py
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign

@@ -1,0 +1,14 @@
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
+android/
+ios/
+windows/
+linux/
+macos/
+web/
+*.iml
+.idea/
+keystore/dramani.jks
