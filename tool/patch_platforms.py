@@ -60,6 +60,17 @@ for name in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
     g.write_text(t)
     print("patched", name)
 
+# Release lint crashes inside some plugins (image_picker); it is not needed to build the APK.
+for name in ["android/build.gradle.kts", "android/build.gradle"]:
+    g = root / name
+    if g.exists() and "lintVital" not in g.read_text():
+        g.write_text(g.read_text() + """
+subprojects {
+    tasks.matching { it.name.contains("lintVital") || it.name.contains("lintAnalyze") }.configureEach { enabled = false }
+}
+""")
+        print("lint disabled in", name)
+
 # ---------- iOS ----------
 plist = root / "ios/Runner/Info.plist"
 if plist.exists():
@@ -81,6 +92,12 @@ if plist.exists():
     plist.write_text(p)
 
 # ---------- Windows ----------
+cm = root / "windows/CMakeLists.txt"
+if cm.exists() and "_SILENCE_EXPERIMENTAL_COROUTINE" not in cm.read_text():
+    c = cm.read_text()
+    c = re.sub(r"(project\([^)]*\)\n)", r"\1add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)\n", c, count=1)
+    cm.write_text(c)
+    print("windows coroutine define added")
 rc = root / "windows/runner/main.cpp"
 if rc.exists():
     c = rc.read_text().replace('L"dramani"', 'L"DRAMANI"')
